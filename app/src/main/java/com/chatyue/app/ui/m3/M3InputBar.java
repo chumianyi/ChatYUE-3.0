@@ -19,8 +19,8 @@ import com.chatyue.app.ui.widget.IconButton;
 import com.chatyue.app.ui.widget.Label;
 
 /**
- * M3 输入条：浅色圆角容器 + 左侧加号 + 右侧圆形发送键。
- * 聚焦时描边从 outline 渐变为 primary，发送键在可用/不可用之间切换颜色。
+ * M3 输入条：浅色圆角容器 + 左侧加号 + 输入框 + 右侧圆形发送键。
+ * 模型切换按钮移到顶栏，输入框现在独占剩余宽度。
  */
 public class M3InputBar extends ViewGroup implements TextWatcher {
 
@@ -58,8 +58,6 @@ public class M3InputBar extends ViewGroup implements TextWatcher {
         edit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         edit.setTextColor(M3.ON_SURFACE);
         edit.setHintTextColor(M3.ON_SURFACE_3);
-        // 不用 EditText 自带 hint：它一聚焦就被系统清掉。改用独立浮层，
-        // 键盘弹出、光标出现时提示仍然在，直到真正输入第一个字才隐藏。
         edit.setHint("");
         edit.setSingleLine(false);
         edit.setMaxLines(5);
@@ -226,11 +224,15 @@ public class M3InputBar extends ViewGroup implements TextWatcher {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int w = MeasureSpec.getSize(widthMeasureSpec);
         if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) w = Ui.screenWidth() - Ui.dp(28);
-        plus.measure(MeasureSpec.makeMeasureSpec(Ui.dp(36), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(Ui.dp(36), MeasureSpec.EXACTLY));
-        send.measure(MeasureSpec.makeMeasureSpec(Ui.dp(40), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(Ui.dp(40), MeasureSpec.EXACTLY));
-        int editW = w - Ui.dp(16) * 2 - Ui.dp(36) - Ui.dp(40) - Ui.dp(10) * 2;
+        int ps = Ui.dp(36);
+        int ss = Ui.dp(40);
+        plus.measure(MeasureSpec.makeMeasureSpec(ps, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(ps, MeasureSpec.EXACTLY));
+        send.measure(MeasureSpec.makeMeasureSpec(ss, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(ss, MeasureSpec.EXACTLY));
+        // 三处间距：plus 左 + plus→edit + edit→send + send 右
+        int fixed = ps + ss + Ui.dp(10) + Ui.dp(10) + Ui.dp(8);
+        int editW = w - Ui.dp(16) * 2 - fixed;
         edit.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), editW), MeasureSpec.AT_MOST),
                 MeasureSpec.makeMeasureSpec(Ui.dp(110), MeasureSpec.AT_MOST));
         hintLabel.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), editW), MeasureSpec.AT_MOST),
@@ -244,14 +246,15 @@ public class M3InputBar extends ViewGroup implements TextWatcher {
         int w = getWidth();
         int h = getHeight();
         int ps = Ui.dp(36);
-        plus.layout(Ui.dp(10), (h - ps) / 2, Ui.dp(10) + ps, (h - ps) / 2 + ps);
+        int plusLeft = Ui.dp(10);
+        plus.layout(plusLeft, (h - ps) / 2, plusLeft + ps, (h - ps) / 2 + ps);
 
         int ss = Ui.dp(40);
-        int sl = w - Ui.dp(8) - ss;
-        send.layout(sl, (h - ss) / 2, sl + ss, (h - ss) / 2 + ss);
+        int sendLeft = w - Ui.dp(8) - ss;
+        send.layout(sendLeft, (h - ss) / 2, sendLeft + ss, (h - ss) / 2 + ss);
 
-        int editLeft = Ui.dp(10) + ps + Ui.dp(8);
-        int editRight = sl - Ui.dp(8);
+        int editLeft = plusLeft + ps + Ui.dp(10);
+        int editRight = sendLeft - Ui.dp(10);
         int eh = edit.getMeasuredHeight();
         int et = (h - eh) / 2;
         edit.layout(editLeft, et, editRight, et + eh);
@@ -264,7 +267,6 @@ public class M3InputBar extends ViewGroup implements TextWatcher {
     protected void onDraw(Canvas canvas) {
         rect.set(0, 0, getWidth(), getHeight());
         bgPaint.setColor(Ui.mix(M3.SURFACE_LOW, M3.SURFACE, focus * 0.6f));
-        // 上平、下平、左右半圆：高度变化时也保持胶囊形，而不是方角。
         float radius = getHeight() / 2f;
         canvas.drawRoundRect(rect, radius, radius, bgPaint);
         strokePaint.setStyle(Paint.Style.STROKE);
@@ -273,7 +275,6 @@ public class M3InputBar extends ViewGroup implements TextWatcher {
         canvas.drawRoundRect(new RectF(Ui.dpf(0.5f), Ui.dpf(0.5f),
                 getWidth() - Ui.dpf(0.5f), getHeight() - Ui.dpf(0.5f)),
                 radius, radius, strokePaint);
-        // 发送键底部的极淡状态层，跟随可用性呼吸
         super.onDraw(canvas);
     }
 

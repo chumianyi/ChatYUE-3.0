@@ -1,5 +1,6 @@
 package com.chatyue.app.ui.m3;
 
+import android.app.Activity;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -9,6 +10,7 @@ import com.chatyue.app.MainActivity;
 import com.chatyue.app.core.Icons;
 import com.chatyue.app.core.Theme;
 import com.chatyue.app.core.Ui;
+import com.chatyue.app.data.Account;
 import com.chatyue.app.data.Assistants;
 import com.chatyue.app.data.Knowledge;
 import com.chatyue.app.data.Prefs;
@@ -138,7 +140,9 @@ public class M3SettingsPage extends Page {
         Label name = new Label(act, Prefs.nickname(act), 20f, M3.ON_PRIMARY_CONTAINER, true);
         col.addView(name, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        Label sub = new Label(act, "本地优先 · 不需要登录账号", 10.8f,
+        Label sub = new Label(act, Account.loggedIn(act)
+                ? "已登录 · " + Account.nickname(act) + (Account.quota(act).length() > 0 ? " · " + Account.quota(act) : "")
+                : "本地优先 · 可选择登录 ChatYUE 账户", 10.8f,
                 Ui.alpha(M3.ON_PRIMARY_CONTAINER, 190), false);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -149,20 +153,12 @@ public class M3SettingsPage extends Page {
         clp.leftMargin = Ui.dp(14);
         row.addView(col, clp);
 
-        M3Button edit = new M3Button(act, "改名", M3Button.FILLED);
+        M3Button edit = new M3Button(act, Account.loggedIn(act) ? "管理账户" : "登录", M3Button.FILLED);
         edit.height(38);
         edit.padH(16);
         edit.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                M3Dialog.input(act.root().overlay, "你的称呼", "例如：初眠", Prefs.nickname(act),
-                        new M3Dialog.InputCallback() {
-                            public void onInput(String text) {
-                                if (text.length() == 0) return;
-                                Prefs.setString(act, Prefs.KEY_NICKNAME, text);
-                                buildRows();
-                                act.toast("已更新称呼");
-                            }
-                        });
+                act.openAccount();
             }
         });
         row.addView(edit, new LinearLayout.LayoutParams(
@@ -203,6 +199,37 @@ public class M3SettingsPage extends Page {
 
     private void buildPrefRows(LinearLayout card) {
         rowCount = 0;
+        String loginTitle = Account.loggedIn(act) ? "已登录" : "登录 ChatYUE 账户";
+        String loginValue = Account.loggedIn(act)
+                ? Account.nickname(act) + " · " + Account.quota(act)
+                : "额度 · 签到 · sk";
+        addRow(card, Icons.USER_LOGIN, loginTitle, loginValue, "", new Runnable() {
+            public void run() { act.openAccount(); }
+        });
+        addRow(card, Icons.DOC, "技能商店", "6 内置 + 远程技能市场",
+                "http://137.175.107.153:24513/skills", new Runnable() {
+                    public void run() { act.openSkillsStore(); }
+                });
+        int[] perm = com.chatyue.app.tool.Permissions.summary(act);
+        addRow(card, Icons.PERMISSIONS, "手机权限管理",
+                "拨打电话 · 日历 · 闹钟 · 通知 · 自启动",
+                "已授权 " + perm[0] + "/" + perm[1], new Runnable() {
+                    public void run() { permissionsSheet(); }
+                });
+        addRow(card, Icons.SERVER, "智能设备",
+                "插座 / 灯 / 电饭煲等局域网设备，AI 可直接控制",
+                com.chatyue.app.iot.DeviceStore.all(act).size() + " 台", new Runnable() {
+                    public void run() {
+                        act.push(new com.chatyue.app.ui.screen.SmartDevicesPage(act));
+                    }
+                });
+        addRow(card, Icons.TERMINAL, "无线调试",
+                "配对并远程控制 Android 11+ 设备",
+                com.chatyue.app.adb.AdbStore.all(act).size() + " 台", new Runnable() {
+                    public void run() {
+                        act.push(new com.chatyue.app.ui.screen.AdbDevicesPage(act));
+                    }
+                });
         addRow(card, Icons.PALETTE, "外观", "主题 · 字号 · 实时预览",
                 Theme.name(Prefs.theme(act)), new Runnable() {
                     public void run() {
@@ -250,13 +277,14 @@ public class M3SettingsPage extends Page {
 
     private void buildAboutRows(LinearLayout card) {
         rowCount2 = 0;
-        addRow2(card, Icons.SPARKLE, "实验室", "反思 · 多轮 Agent · 全部文件",
-                Prefs.agentEnabled(act) ? "已开启" : "默认关闭", new Runnable() {
+        String labValue = Prefs.agentEnabled(act) ? "已开启" : "默认关闭";
+        addRow2(card, Icons.SPARKLE, "实验室", "反思 · 拟人聊天 · 多轮 Agent · 全部文件",
+                labValue, new Runnable() {
                     public void run() {
                         act.push(new com.chatyue.app.ui.screen.ExperimentalPage(act));
                     }
                 });
-        addRow2(card, Icons.INFO, "关于 ChatYUE", "版本 · 原项目 · 致谢", "3.0", new Runnable() {
+        addRow2(card, Icons.INFO, "关于 ChatYUE", "版本 · 原项目 · 致谢", "5.1", new Runnable() {
             public void run() {
                 act.push(new com.chatyue.app.ui.screen.AboutPage(act));
             }
@@ -408,8 +436,68 @@ public class M3SettingsPage extends Page {
         sheet.show(act.root().overlay);
     }
 
+    private void permissionsSheet() {
+        final M3Sheet sheet = new M3Sheet(act)
+                .title("手机权限管理")
+                .subtitle("AI 调手机能力需要这些权限 —— 没授权也能用聊天，工具调用会被跳过");
+        // 运行时权限
+        String[] perms = com.chatyue.app.tool.Permissions.RUNTIME;
+        final Activity a = act;
+        final int RC = 5001;
+        for (final String p : perms) {
+            // Android 13 以下 POST_NOTIFICATIONS 不存在，跳过
+            if (com.chatyue.app.tool.Permissions.POST_NOTIFICATIONS.equals(p)
+                    && android.os.Build.VERSION.SDK_INT < 33) continue;
+            boolean ok = com.chatyue.app.tool.Permissions.granted(act, p);
+            String status = ok ? "已授权" : "未授权";
+            sheet.addDesc(Icons.PERMISSIONS, com.chatyue.app.tool.Permissions.label(p),
+                    status, new Runnable() {
+                        public void run() {
+                            if (com.chatyue.app.tool.Permissions.granted(act, p)) {
+                                com.chatyue.app.tool.Permissions.jumpAppSettings(act);
+                            } else {
+                                com.chatyue.app.tool.Permissions.request(a, p, RC);
+                            }
+                        }
+                    });
+        }
+        // 精确闹钟（Android 12+）
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            boolean ok = com.chatyue.app.tool.Permissions.canScheduleExact(act);
+            String status = ok ? "精确闹钟已开" : "需要在系统设置里开";
+            sheet.addDesc(Icons.WAIT, "精确闹钟", status, new Runnable() {
+                public void run() {
+                    com.chatyue.app.tool.Permissions.jumpExactAlarm(act);
+                }
+            });
+        }
+        // 自启动 —— 厂商跳转
+        sheet.addDesc(Icons.HOME, "自启动权限",
+                "小米/华为/OPPO/VIVO/三星 各有自己的设置页，点进去跳",
+                new Runnable() {
+                    public void run() {
+                        com.chatyue.app.tool.Permissions.jumpAutoStart(act);
+                    }
+                });
+        // 通知设置
+        sheet.addDesc(Icons.DOT, "通知设置",
+                "消息提醒、后台保活", new Runnable() {
+                    public void run() {
+                        com.chatyue.app.tool.Permissions.jumpNotificationSettings(act);
+                    }
+                });
+        // 底部一键授权全部
+        sheet.addDesc(Icons.PALETTE, "一键授权全部运行时权限",
+                "弹出系统请求框逐个点允许", new Runnable() {
+                    public void run() {
+                        com.chatyue.app.tool.Permissions.requestAll(a, RC);
+                    }
+                });
+        sheet.show(act.root().overlay);
+    }
+
     private void aboutDialog() {
-        M3Dialog.alert(act.root().overlay, "ChatYUE 3.0",
+        M3Dialog.alert(act.root().overlay, "ChatYUE 5.1",
                 "一个最低支持 Android 1.5 的原生对话客户端。\n\n"
                         + "默认主题是手绘奶油风；经典主题是独立的 Material 3 页面，"
                         + "拥有自己的导航、列表、面板与动效。\n\n"

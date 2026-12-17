@@ -130,7 +130,7 @@ public class ServerPage extends BasePage {
     }
 
     private String protocol() {
-        return "ChatYUE 3.0 远程服务器协议\n"
+        return "ChatYUE 5.1 远程服务器协议\n"
                 + "POST <服务器地址>\n"
                 + "Authorization: Bearer <访问令牌>\n"
                 + "Content-Type: application/json\n\n"

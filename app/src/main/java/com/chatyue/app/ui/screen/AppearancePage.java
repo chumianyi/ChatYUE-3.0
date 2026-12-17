@@ -1,6 +1,7 @@
 package com.chatyue.app.ui.screen;
 
 import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 
 import com.chatyue.app.MainActivity;
@@ -9,13 +10,15 @@ import com.chatyue.app.core.Palette;
 import com.chatyue.app.core.Theme;
 import com.chatyue.app.core.Ui;
 import com.chatyue.app.data.Prefs;
+import com.chatyue.app.ui.overlay.Dialog;
 import com.chatyue.app.ui.widget.CardList;
 import com.chatyue.app.ui.widget.Label;
 import com.chatyue.app.ui.widget.RoundBox;
+import com.chatyue.app.ui.widget.SoftButton;
 import com.chatyue.app.ui.widget.Stepper;
 import com.chatyue.app.ui.widget.ThemeGrid;
 
-/** 外观：13 套主题 + 字号 + 实时预览。 */
+/** 外观：128 套主题 + 字号 + 实时预览。 */
 public class AppearancePage extends BasePage {
 
     public AppearancePage(MainActivity a) {
@@ -32,6 +35,21 @@ public class AppearancePage extends BasePage {
         CardList themeCard = newCard(8);
         themeCard.padding(8, 12);
         themeCard.add(grid);
+
+        // 自定义颜色按钮：支持 #hex / rgb() / hsl() / 颜色名
+        SoftButton customBtn = new SoftButton(act, "自定义颜色…", 13.8f, Palette.PINK_DEEP, Palette.PINK_SOFT);
+        customBtn.pad(14, 11).radius(14);
+        LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cbp.topMargin = Ui.dp(10);
+        cbp.gravity = Gravity.CENTER;
+        customBtn.setLayoutParams(cbp);
+        customBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                editCustom();
+            }
+        });
+        themeCard.add(customBtn);
 
         section("文字");
         stepperRow(Icons.DOC, "字体大小", "对话正文与界面文字一起缩放",
@@ -98,6 +116,32 @@ public class AppearancePage extends BasePage {
         act.toast("已切换：" + Theme.name(index));
         // 主题决定整套页面：经典主题进 M3，其他主题回默认手绘页面
         act.rebuildAfterTheme();
+    }
+
+    private void applyCustom(int customAccent) {
+        Palette.CUSTOM_ACCENT = customAccent;
+        Prefs.setInt(act, Prefs.KEY_THEME_CUSTOM_ACCENT, customAccent);
+        Prefs.setTheme(act, Theme.CUSTOM);
+        Palette.apply(Theme.CUSTOM);
+        act.toast("已切换：自定义颜色");
+        act.rebuildAfterTheme();
+    }
+
+    private void editCustom() {
+        int cur = Prefs.getInt(act, Prefs.KEY_THEME_CUSTOM_ACCENT, Palette.PINK);
+        String hint = "#RRGGBB 或 rgb(255,128,0) 或 hsl(30,100%,50%)";
+        String init = String.format("#%06X", cur & 0xFFFFFF);
+        Dialog.input(act.root().overlay, "自定义主题色", hint, init,
+                new Dialog.InputCallback() {
+                    public void onInput(String text) {
+                        int parsed = Palette.parseColor(text, -1);
+                        if (parsed == -1) {
+                            act.toast("颜色格式不识别，请用 #RRGGBB / rgb() / hsl()");
+                            return;
+                        }
+                        applyCustom(parsed);
+                    }
+                });
     }
 
 }

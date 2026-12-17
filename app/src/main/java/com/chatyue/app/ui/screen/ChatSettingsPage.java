@@ -27,7 +27,7 @@ public class ChatSettingsPage extends BasePage {
                         Prefs.setFontPercent(act, value);
                     }
                 });
-        row(Icons.BRUSH, "外观与主题", "13 套配色（含经典 M3），即时生效", new android.view.View.OnClickListener() {
+        row(Icons.BRUSH, "外观与主题", "128 套配色（含经典 M3），即时生效", new android.view.View.OnClickListener() {
             public void onClick(android.view.View v) {
                 act.push(new AppearancePage(act));
             }

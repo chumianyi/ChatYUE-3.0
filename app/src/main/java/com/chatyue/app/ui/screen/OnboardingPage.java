@@ -56,6 +56,8 @@ public class OnboardingPage extends Page {
     public OnboardingPage(MainActivity a, int startStep) {
         super(a);
         step = startStep < 0 ? 0 : (startStep >= STEPS ? STEPS - 1 : startStep);
+        // 记下当前进度：旋转屏幕、系统回收后重建界面时能回到原来那一步。
+        Prefs.setOnboardStep(a, step);
         chosenLang = Lang.current(a);
         chosenName = Prefs.getString(a, Prefs.KEY_NICKNAME, "");
         chosenMemory = Prefs.getBool(a, Prefs.KEY_MEMORY, true);
@@ -348,7 +350,7 @@ public class OnboardingPage extends Page {
 
     private void stepTheme() {
         title("换个喜欢的模样。");
-        desc("13 套配色（含经典 M3），之后可在设置里随时更换。");
+        desc("128 套配色（含经典 M3），之后可在设置里随时更换。");
         space(8);
 
         ThemeGrid grid = new ThemeGrid(act);
@@ -470,6 +472,7 @@ public class OnboardingPage extends Page {
         }
         if (step >= STEPS - 1) {
             Prefs.setOnboarded(act, true);
+            Prefs.setOnboardStep(act, 0);
             act.showHome();
             act.toast("欢迎使用 ChatYUE");
             return;

@@ -31,7 +31,7 @@ public final class HttpTransport {
         conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
         conn.setRequestProperty("Accept", "text/event-stream, application/json");
         conn.setRequestProperty("Accept-Encoding", "identity");
-        conn.setRequestProperty("User-Agent", "ChatYUE/1.0 (Android; minSdk3)");
+        conn.setRequestProperty("User-Agent", "ChatYUE/5.1 (Android; minSdk3)");
         conn.setRequestProperty("Connection", "keep-alive");
         if (apiKey != null && apiKey.length() > 0) {
             conn.setRequestProperty("Authorization", "Bearer " + apiKey);
@@ -65,5 +65,34 @@ public final class HttpTransport {
         c.reader = new BufferedReader(new InputStreamReader(in, "UTF-8"), 4096);
         req.bindConn(c);
         return c;
+    }
+
+    /** 简单 GET：读全部内容到字符串。请求 models 列表、skills 列表用。 */
+    public static String get(String url, String apiKey) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(30000);
+        conn.setDoInput(true);
+        conn.setDoOutput(false);
+        conn.setUseCaches(false);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("Accept", "application/json");
+        conn.setRequestProperty("Accept-Encoding", "identity");
+        conn.setRequestProperty("User-Agent", "ChatYUE/5.1");
+        if (apiKey != null && apiKey.length() > 0) {
+            conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+        }
+        int code = conn.getResponseCode();
+        InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+        if (in == null) return "";
+        StringBuilder sb = new StringBuilder();
+        BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"), 4096);
+        char[] buf = new char[4096];
+        int n;
+        while ((n = r.read(buf)) > 0) sb.append(buf, 0, n);
+        try { r.close(); } catch (IOException ignored) {}
+        if (code >= 400) throw new IOException("HTTP " + code + " " + sb.toString());
+        return sb.toString();
     }
 }

@@ -22,6 +22,9 @@ public final class Prefs {
     public static final String KEY_THEME = "theme_index";
     public static final String KEY_LANG = "language";
     public static final String KEY_ONBOARDED = "onboarded";
+    public static final String KEY_ANNOUNCEMENT_V5 = "announcement_v5_seen";
+    public static final String KEY_ANNOUNCEMENT_V51 = "announcement_v51_seen";
+    public static final String KEY_THEME_CUSTOM_ACCENT = "theme_custom_accent";
     public static final String KEY_ENTER_SEND = "enter_send";
     public static final String KEY_AUTOSCROLL = "auto_scroll";
     public static final String KEY_CONTEXT = "context_rounds";
@@ -42,6 +45,21 @@ public final class Prefs {
     public static final String KEY_PROFILE_TRAITS = "profile_traits";
     public static final String KEY_APPEARANCE_RADIUS = "appearance_radius";
     public static final String KEY_BUBBLE_STYLE = "bubble_style";
+    // ---- 5.0 技能商店 / 登录 / 拟人聊天 / 远程模型 ----
+    public static final String KEY_REMOTE_SKILLS = "remote_skills_json";
+    public static final String KEY_REMOTE_MODELS = "remote_models_json";
+    public static final String KEY_MODELS_LAST_FETCH = "models_last_fetch";
+    public static final String KEY_ACCOUNT_COOKIE = "account_cookie";
+    public static final String KEY_ACCOUNT_INFO = "account_info";
+    public static final String KEY_ACCOUNT_SK = "account_sk";
+    public static final String KEY_EXP_PERSONAL_CHAT = "exp_personal_chat";
+    public static final String KEY_ONBOARD_STEP = "onboard_step";
+    /** 个性化：开关/按钮使用修正后的正常配色；默认 false 表示保持原版。 */
+    public static final String KEY_BUTTON_NORMAL_COLORS = "button_normal_colors";
+    /** 个性化：关闭启动时的更新公告弹窗。 */
+    public static final String KEY_HIDE_ANNOUNCEMENT = "hide_announcement";
+    public static final String KEY_SELECTED_MODEL = "selected_model";
+
     // ---- 3.0 实验性功能 / Agent ----
     public static final String KEY_EXP_REFLECTION = "exp_reflection";
     public static final String KEY_EXP_AGENT = "exp_agent";
@@ -145,6 +163,32 @@ public final class Prefs {
 
     public static void setOnboarded(Context c, boolean v) {
         setBool(c, KEY_ONBOARDED, v);
+    }
+
+    /** 新手引导进行到第几步；旋转屏幕或进程重建后从这里恢复。 */
+    public static int onboardStep(Context c) {
+        int v = getInt(c, KEY_ONBOARD_STEP, 0);
+        return v < 0 ? 0 : v;
+    }
+
+    public static void setOnboardStep(Context c, int step) {
+        setInt(c, KEY_ONBOARD_STEP, step < 0 ? 0 : step);
+    }
+
+    public static boolean buttonNormalColors(Context c) {
+        return getBool(c, KEY_BUTTON_NORMAL_COLORS, false);
+    }
+
+    public static void setButtonNormalColors(Context c, boolean v) {
+        setBool(c, KEY_BUTTON_NORMAL_COLORS, v);
+    }
+
+    public static boolean hideAnnouncement(Context c) {
+        return getBool(c, KEY_HIDE_ANNOUNCEMENT, false);
+    }
+
+    public static void setHideAnnouncement(Context c, boolean v) {
+        setBool(c, KEY_HIDE_ANNOUNCEMENT, v);
     }
 
     public static String language(Context c) {

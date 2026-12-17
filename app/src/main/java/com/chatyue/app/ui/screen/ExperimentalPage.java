@@ -18,7 +18,7 @@ import com.chatyue.app.ui.widget.Toggle;
 public class ExperimentalPage extends BasePage {
 
     public ExperimentalPage(MainActivity a) {
-        super(a, "实验室", "3.0 实验性功能");
+        super(a, "实验室", "5.1 实验性功能");
         build();
     }
 
@@ -38,11 +38,27 @@ public class ExperimentalPage extends BasePage {
         note("只在检测到「无法完成 / 出错 / 抱歉」等信号时自动触发；也可以在消息长按菜单里手动让它反思。"
                 + "每次反思会多消耗一次模型请求。");
 
+        section("拟人聊天");
+        toggleRow(Icons.SPARKLE, "拟人聊天（多轮连发）",
+                "单次发送后自动续发 2 条，总共 3 条；全程屏蔽思考",
+                Prefs.getBool(act, Prefs.KEY_EXP_PERSONAL_CHAT, false), new Toggle.Listener() {
+                    public void onToggle(boolean checked) {
+                        Prefs.setBool(act, Prefs.KEY_EXP_PERSONAL_CHAT, checked);
+                        act.toast(checked ? "拟人聊天已开启：每次发送会连发 3 条"
+                                : "拟人聊天已关闭");
+                    }
+                });
+        note("开启后每次发送都相当于连发三次。三条都是独立的 assistant 消息，可以分别删除或收藏。"
+                + "默认屏蔽思考，让回复更像人类，避免每一条都先「想半天」再回复。");
+
         section("多轮任务");
         toggleRow(Icons.ROBOT, "Agent 多轮任务", "多次思考、调用工具、再继续执行",
                 Prefs.agentEnabled(act), new Toggle.Listener() {
                     public void onToggle(boolean checked) {
                         if (checked) {
+                            // 先把开关视觉退回真实状态（关闭），确认框点「开启」后再真正打开。
+                            // 否则取消后开关会停在“粉色 + 靠右”，颜色和方向都与实际状态不符。
+                            build();
                             confirmAgent();
                         } else {
                             Prefs.setAgentEnabled(act, false);
@@ -164,6 +180,8 @@ public class ExperimentalPage extends BasePage {
 
     private void toggleAllFiles(boolean checked) {
         if (checked) {
+            // 同 Agent：确认前不让开关停在“已开启”的样子，取消就保持关闭。
+            build();
             if (!Prefs.agentEnabled(act)) {
                 act.toast("请先开启「Agent 多轮任务」");
                 build();

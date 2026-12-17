@@ -180,7 +180,7 @@ public class TerminalPage extends Page {
     }
 
     private String header() {
-        return "ChatYUE Terminal 3.0\n"
+        return "ChatYUE Terminal 5.1\n"
                 + "shell  " + ShellRunner.shellPath() + "\n"
                 + "cwd    " + (cwd == null ? AgentTools.root(act).getAbsolutePath() : cwd.getAbsolutePath()) + "\n"
                 + "输入 help 查看示例；危险命令会被拦截。\n\n";

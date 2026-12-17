@@ -102,7 +102,13 @@ public class Toggle extends View {
         int off = Palette.mix(Palette.INK_4, Palette.BG, 0.35f);
         int on = Palette.PINK;
         int color = Palette.mix(off, on, anim);
-        if (press > 0.01f) color = Palette.mix(color, 0xFF000000, 1f - 0.06f * press);
+        if (press > 0.01f) {
+            // 原版按下时轨道几乎整条发黑（反馈前的样子）；
+            // 「个性化 → 正常配色」打开后只轻微压暗，颜色和方向才对得上。
+            float weight = com.chatyue.app.data.Prefs.buttonNormalColors(getContext())
+                    ? 0.06f * press : 1f - 0.06f * press;
+            color = Palette.mix(color, 0xFF000000, weight);
+        }
         trackPaint.setColor(color);
         canvas.drawRoundRect(track, th / 2f, th / 2f, trackPaint);
 

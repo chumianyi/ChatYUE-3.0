@@ -21,7 +21,7 @@ public class AboutPage extends BasePage {
     private static final String SELF = "https://github.com/chumianyi/ChatYUE-3.0";
 
     public AboutPage(MainActivity a) {
-        super(a, "关于", "ChatYUE 3.0");
+        super(a, "关于", "ChatYUE 5.1");
 
         LinearLayout head = new LinearLayout(act);
         head.setOrientation(LinearLayout.VERTICAL);
@@ -38,7 +38,7 @@ public class AboutPage extends BasePage {
         nlp.topMargin = Ui.dp(12);
         head.addView(name, nlp);
 
-        Label ver = new Label(act, "3.0 · minSdk 3（Android 1.5）", 12.2f, Palette.INK_3, false);
+        Label ver = new Label(act, "5.1 · minSdk 3（Android 1.5）", 12.2f, Palette.INK_3, false);
         ver.setAlign(Label.CENTER);
         head.addView(ver, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.FILL_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -63,12 +63,12 @@ public class AboutPage extends BasePage {
                 act.openLink(SELF);
             }
         });
-        row(Icons.SPARKLE, "更新日志", "3.0 新增了什么", new View.OnClickListener() {
+        row(Icons.SPARKLE, "更新日志", "5.1 新增了什么", new View.OnClickListener() {
             public void onClick(View v) {
                 act.push(new ChangelogPage(act));
             }
         });
-        note("ChatYUE 3.0 是基于 Muse 继续开发的衍生作品，按 GNU GPL v3 发布。"
+        note("ChatYUE 5.1 是基于 Muse 继续开发的衍生作品，按 GNU GPL v3 发布。"
                 + "再分发时请保留原作者署名与同样的许可证。");
 
         section("文档与协议");
@@ -103,7 +103,7 @@ public class AboutPage extends BasePage {
 
         primaryButton("复制版本信息", new View.OnClickListener() {
             public void onClick(View v) {
-                act.copyText("ChatYUE 3.0\nminSdkVersion 3 / targetSdk 30\n模型："
+                act.copyText("ChatYUE 5.1\nminSdkVersion 3 / targetSdk 30\n模型："
                         + Prefs.getString(act, Prefs.KEY_LAST_MODEL, "GLM-4.1V-Thinking-Flash")
                         + "\n助手：" + Assistants.current(act).name);
             }

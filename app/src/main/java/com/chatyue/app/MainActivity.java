@@ -25,8 +25,11 @@ import com.chatyue.app.data.SessionStore;
 import com.chatyue.app.net.RequestQueue;
 import com.chatyue.app.ui.Page;
 import com.chatyue.app.ui.RootLayout;
+import com.chatyue.app.ui.overlay.Dialog;
 import com.chatyue.app.ui.overlay.Sheet;
 import com.chatyue.app.ui.overlay.Toast;
+import com.chatyue.app.ui.screen.AccountPage;
+import com.chatyue.app.ui.screen.SkillsStorePage;
 import com.chatyue.app.ui.screen.AppearancePage;
 import com.chatyue.app.ui.screen.ChatPage;
 import com.chatyue.app.ui.screen.HomePage;
@@ -96,9 +99,38 @@ public class MainActivity extends Activity {
         // 2.2.0 去掉开屏动画：冷启动直接进入首页/引导，少一次白等。
         if (Prefs.onboarded(this)) {
             showHome();
+            if (!Prefs.hideAnnouncement(this)) {
+                showV5AnnouncementIfNeeded();
+                showV51AnnouncementIfNeeded();
+            }
         } else {
-            resetTo(new OnboardingPage(this));
+            // 引导进度落盘：旋转屏幕或 Activity 重建后接着走，而不是回到第一步。
+            resetTo(new OnboardingPage(this, Prefs.onboardStep(this)));
         }
+    }
+
+    /** 5.0 首次打开公告：用户点「我知道了」后持久化标记，下次不再弹。 */
+    private void showV5AnnouncementIfNeeded() {
+        if (Prefs.getBool(this, Prefs.KEY_ANNOUNCEMENT_V5, false)) return;
+        // 先落盘再弹：旋转屏幕导致 Activity 重建时不会重复弹公告。
+        Prefs.setBool(this, Prefs.KEY_ANNOUNCEMENT_V5, true);
+        String msg = "尊敬的各位用户\n\n"
+                + "对不起，我们之前的服务器炸了，这是我们的新版，"
+                + "我们会陆续增加更多功能的，感谢您的支持，谢谢！";
+        Dialog.alert(root.overlay, "本次更新公告", msg, "我知道了", null);
+    }
+
+    /** 5.1 首次打开公告：用户点「我知道了」后持久化标记，下次不再弹。 */
+    private void showV51AnnouncementIfNeeded() {
+        if (Prefs.getBool(this, Prefs.KEY_ANNOUNCEMENT_V51, false)) return;
+        Prefs.setBool(this, Prefs.KEY_ANNOUNCEMENT_V51, true);
+        String msg = "欢迎升级到 ChatYUE 5.1\n\n"
+                + "本次更新：\n"
+                + "1. 登录改为开放平台授权登录，确认授权后自动下发 API Key\n"
+                + "2. 移除了应用内全部 emoji，界面改为纯文字\n"
+                + "3. 128 套主题全部正式命名，不再显示「主题 N」\n"
+                + "感谢您的支持，谢谢！";
+        Dialog.alert(root.overlay, "5.1 更新公告", msg, "我知道了", null);
     }
 
     public void showOnboarding() {
@@ -322,6 +354,14 @@ public class MainActivity extends Activity {
         } else {
             push(new ProviderEditPage(this, providerId));
         }
+    }
+
+    public void openAccount() {
+        push(new AccountPage(this));
+    }
+
+    public void openSkillsStore() {
+        push(new SkillsStorePage(this));
     }
 
     // -------------------------------------------------------------- 反馈层
@@ -701,6 +741,15 @@ public class MainActivity extends Activity {
             Page p = top();
             if (p instanceof com.chatyue.app.ui.screen.ExperimentalPage) {
                 ((com.chatyue.app.ui.screen.ExperimentalPage) p).refreshPermissionState();
+            }
+        } else if (requestCode == 5001) {
+            // PermissionsPage 或 M3SettingsPage 的权限请求
+            toast("权限状态已更新");
+            Page p = top();
+            if (p instanceof com.chatyue.app.ui.screen.PermissionsPage) {
+                p.onPageShown();
+            } else if (p instanceof com.chatyue.app.ui.m3.M3SettingsPage) {
+                ((com.chatyue.app.ui.m3.M3SettingsPage) p).onPageShown();
             }
         }
     }

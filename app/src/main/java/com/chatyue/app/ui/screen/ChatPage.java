@@ -23,6 +23,7 @@ import com.chatyue.app.data.Lang;
 import com.chatyue.app.data.Profile;
 import com.chatyue.app.data.Skills;
 import com.chatyue.app.data.Message;
+import com.chatyue.app.data.Models;
 import com.chatyue.app.data.Prefs;
 import com.chatyue.app.data.Provider;
 import com.chatyue.app.data.Providers;
@@ -78,6 +79,8 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
     private boolean agentRunning;
     private boolean reflecting;
     private boolean agentFinished;
+    private int personalRound; // 5.0 拟人聊天：0=首轮；1/2=自动续写；最多 3 轮
+    private int toolRound;    // 5.0 工具自动续链：防无限递归，>2 就停
 
     private final Runnable flushTask = new Runnable() {
         public void run() {
@@ -116,7 +119,7 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
         scroll = new BounceScrollView(a);
         transcript = new LinearLayout(a);
         transcript.setOrientation(LinearLayout.VERTICAL);
-        transcript.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(16), Ui.dp(18));
+        transcript.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(10), Ui.dp(18));
         scroll.addView(transcript, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.FILL_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(
@@ -154,7 +157,8 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
 
     private String subtitle() {
         int days = TimeUtil.daysSince(Prefs.firstLaunch(act));
-        String model = Providers.current(act).name;
+        Provider cur = Providers.currentResolved(act);
+        String model = cur.name + " · " + cur.model;
         String server = Prefs.serverEnabled(act) && Prefs.serverConfigured(act)
                 ? " · 服务器已连接" : "";
         return model + " · 陪伴 " + days + " 天" + server;
@@ -344,8 +348,8 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
             session.autoTitle();
             topBar.setTitle(session.title);
         }
-        // 发送后立刻清空输入框：原来文本会一直留在 EditText 里，看起来像没发出去。
         input.clear();
+        personalRound = 0; // 新用户消息重置拟人聊天轮次
         Message bot = new Message(Message.ROLE_ASSISTANT, "");
         bot.streaming = true;
         bot.finished = false;
@@ -405,23 +409,17 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
                 });
         sheet.addDesc(Icons.FOLDER, "工作目录", AgentTools.rootLabel(act) + " · 让 Agent 读写文件",
                 new Runnable() {
-                    public void run() {
-                        act.openWorkspace();
-                    }
+                    public void run() { act.openWorkspace(); }
                 });
         sheet.addDesc(Icons.TERMINAL, "终端", "Android 系统 shell · AI 可用 run_command",
                 new Runnable() {
-                    public void run() {
-                        act.openTerminal();
-                    }
+                    public void run() { act.openTerminal(); }
                 });
         final Provider p = Providers.current(act);
         if (p.isBuiltin()) {
             sheet.addDesc(Icons.WAIT, "思考模式 · 固定开启",
                     "内置模型是思考模型，不能关闭；换第三方模型才可调整", new Runnable() {
-                        public void run() {
-                            act.toast("内置模型固定思考，无法关闭");
-                        }
+                        public void run() { act.toast("内置模型固定思考，无法关闭"); }
                     });
         } else {
             boolean on = Prefs.thinkingEnabled(act, p);
@@ -437,6 +435,56 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
         sheet.add(Icons.BOOK, "查看知识库", new Runnable() {
             public void run() {
                 act.toast("知识库共有 " + Knowledge.all(act).size() + " 条片段");
+            }
+        });
+        sheet.show(act.root().overlay);
+    }
+
+    /** 5.0 模型切换 Sheet：拉当前 Provider 的 /models，拉到了自动重建。 */
+    private void openModelPicker() {
+        final Provider cur = Providers.currentResolved(act);
+        final Sheet sheet = new Sheet(act).title("切换模型").subtitle("来自 " + cur.name + " · " + cur.baseUrl + "/models");
+        final java.util.ArrayList<String> cache = Models.cached(act, cur);
+        renderModelOptions(sheet, cache, cur);
+        sheet.show(act.root().overlay);
+        // 后台刷新这个 Provider 自己的 /models；拉到就直接重建 sheet
+        Models.refresh(act, cur, new Models.Callback() {
+            public void onResult(java.util.ArrayList<String> models, boolean fromNetwork, String error) {
+                if (fromNetwork) {
+                    Sheet ns = new Sheet(act).title("切换模型").subtitle("来自 " + cur.name + " · 已刷新");
+                    renderModelOptions(ns, models, Providers.currentResolved(act));
+                    ns.show(act.root().overlay);
+                } else if (error != null) {
+                    act.toast("模型列表刷新失败：" + error);
+                }
+            }
+        });
+    }
+
+    private void renderModelOptions(final Sheet sheet, java.util.ArrayList<String> models, Provider cur) {
+        if (models.size() == 0) {
+            sheet.add(Icons.WARN, "暂无可用模型", new Runnable() { public void run() {} });
+        } else {
+            for (int i = 0; i < models.size(); i++) {
+                final String id = models.get(i);
+                String label = id.equals(cur.model) ? "当前 · " + id : id;
+                sheet.add(Icons.MODEL_SWITCH, label, new Runnable() {
+                    public void run() {
+                        Models.select(act, id);
+                        topBar.setSubtitle(subtitle());
+                        act.toast("已切换到 " + id);
+                    }
+                });
+            }
+        }
+        sheet.add(Icons.REFRESH, "刷新列表", new Runnable() {
+            public void run() {
+                openModelPicker();
+            }
+        });
+        sheet.add(Icons.GEAR, "管理 Provider / 服务器", new Runnable() {
+            public void run() {
+                act.openProviderEditor(null);
             }
         });
         sheet.show(act.root().overlay);
@@ -551,6 +599,8 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
         }
         String brief = Attachments.promptBrief(act, lastUserAttachments());
         if (brief.length() > 0) sys = sys + "\n\n" + brief;
+        // 5.0 Agent 手机能力工具协议
+        sys = sys + com.chatyue.app.tool.Tools.PROTOCOL;
         return sys;
     }
 
@@ -577,45 +627,69 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
         quickBar.setVisibility(View.GONE);
         topBar.setSubtitle("正在生成…");
 
-        Provider provider = Providers.current(act);
+        Provider provider = Providers.currentResolved(act);
         boolean memory = Prefs.getBool(act, Prefs.KEY_MEMORY, true);
-        request = ChatClient.send(act, provider, historyForRequest(), systemPrompt(), memory, new ChatClient.Callback() {
-            public void onStart() {
-                RequestQueue.get().postMain(new Runnable() {
-                    public void run() {
-                        topBar.setSubtitle("正在回复 · " + Providers.current(act).name);
+        boolean personalOn = Prefs.getBool(act, Prefs.KEY_EXP_PERSONAL_CHAT, false);
+        int forceThinking = personalOn ? 0 : -1; // 拟人聊天强制关思考
+        request = ChatClient.send(act, provider, historyForRequest(), systemPrompt(), memory,
+                new ChatClient.Callback() {
+                    public void onStart() {
+                        RequestQueue.get().postMain(new Runnable() {
+                            public void run() {
+                                topBar.setSubtitle("正在回复 · " + Providers.current(act).name
+                                        + (personalOn && personalRound > 0
+                                        ? "（拟人续发 " + (personalRound + 1) + "/3）" : ""));
+                            }
+                        });
                     }
-                });
-            }
 
-            public void onDelta(String content, String reasoning) {
-                synchronized (lock) {
-                    if (content != null) pendingContent = pendingContent + content;
-                    if (reasoning != null) pendingReasoning = pendingReasoning + reasoning;
-                    if (flushScheduled) return;
-                    flushScheduled = true;
-                }
-                RequestQueue.get().postMainDelayed(flushTask, 40);
-            }
-
-            public void onDone(final boolean stopped) {
-                RequestQueue.get().postMain(new Runnable() {
-                    public void run() {
-                        finishStream(stopped, false, null);
-                        if (!stopped) maybeAutoReflect(bot);
+                    public void onDelta(String content, String reasoning) {
+                        synchronized (lock) {
+                            if (content != null) pendingContent = pendingContent + content;
+                            if (reasoning != null) pendingReasoning = pendingReasoning + reasoning;
+                            if (flushScheduled) return;
+                            flushScheduled = true;
+                        }
+                        RequestQueue.get().postMainDelayed(flushTask, 40);
                     }
-                });
-            }
 
-            public void onError(final String message, final String detail, final boolean tls) {
-                RequestQueue.get().postMain(new Runnable() {
-                    public void run() {
-                        finishStream(false, true, message);
-                        showError(message, detail, tls);
+                    public void onDone(final boolean stopped) {
+                        RequestQueue.get().postMain(new Runnable() {
+                            public void run() {
+                                finishStream(stopped, false, null);
+                                if (!stopped) maybeAutoReflect(bot);
+                                // 拟人聊天：自动续发下一条
+                                maybePersonalContinue();
+                            }
+                        });
                     }
-                });
-            }
-        });
+
+                    public void onError(final String message, final String detail, final boolean tls) {
+                        RequestQueue.get().postMain(new Runnable() {
+                            public void run() {
+                                finishStream(false, true, message);
+                                showError(message, detail, tls);
+                            }
+                        });
+                    }
+                }, false, forceThinking);
+    }
+
+    /** 拟人聊天自动续发。每轮完成后再追加 2 条，每条独立 assistant 消息、屏蔽思考。 */
+    private void maybePersonalContinue() {
+        if (!Prefs.getBool(act, Prefs.KEY_EXP_PERSONAL_CHAT, false)) return;
+        if (agentRunning) return;
+        if (personalRound >= 2) return; // 最多总共 3 条
+        personalRound++;
+        Message bot = new Message(Message.ROLE_ASSISTANT, "");
+        bot.streaming = true;
+        bot.finished = false;
+        session.messages.add(bot);
+        SessionStore.save(act, session);
+        renderMessages();
+        // 给模型一点"拟人续发"的信号：在历史里追加一条轻量占位 system-reminder
+        // （直接请求体里改太麻烦，这里用 systemPrompt 前缀加一句）
+        startStream(bot);
     }
 
     /** 3.0：多轮 Agent。每一轮都复用同一条助手消息，过程写进任务卡片。 */
@@ -809,6 +883,9 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
             pendingReasoning = "";
         }
         if (c.length() == 0 && r.length() == 0) return;
+        // 流式时就剥掉半成品 tool 标签里的内容（标签完整时 Tools.strip 才会全删）
+        c = c.replaceAll("<tool\\s+name=\"[^\"]*\">", "（执行工具中…");
+        c = c.replaceAll("</tool>", "");
         streamingMsg.text = streamingMsg.text + c;
         streamingMsg.reasoning = streamingMsg.reasoning + r;
         if (streamingBubble != null) {
@@ -822,6 +899,51 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
         streaming = false;
         agentRunning = false;
         input.setStreaming(false);
+        // 先扫描 tool 标签，剥掉、执行、续一轮
+        if (!stopped && !error && streamingMsg != null) {
+            java.util.List<com.chatyue.app.tool.Tools.Monomatch> calls =
+                    com.chatyue.app.tool.Tools.extract(streamingMsg.text);
+            if (calls.size() > 0 && toolRound < 3) {
+                // 剥掉 tool 标签写回正文
+                streamingMsg.text = com.chatyue.app.tool.Tools.strip(streamingMsg.text);
+                if (streamingMsg.text.length() == 0) streamingMsg.text = "（正在帮你调用手机能力…）";
+                if (streamingBubble != null) streamingBubble.updateContent();
+                SessionStore.save(act, session);
+                // 逐个执行
+                StringBuilder toolResults = new StringBuilder();
+                toolResults.append("【已调用 ").append(calls.size()).append(" 个手机能力】\n");
+                for (int i = 0; i < calls.size(); i++) {
+                    com.chatyue.app.tool.Tools.Result r =
+                            com.chatyue.app.tool.Tools.run(act, calls.get(i));
+                    toolResults.append(i + 1).append(". ").append(r.asUserMessage()).append('\n');
+                }
+                // 把工具结果合成一条新的 user message
+                Message toolMsg = new Message(Message.ROLE_USER, toolResults.toString());
+                session.messages.add(toolMsg);
+                SessionStore.save(act, session);
+                renderMessages();
+                scrollToBottom();
+                // 重置 stream 状态然后续一轮
+                streaming = false;
+                streamingMsg = null;
+                streamingBubble = null;
+                topBar.setSubtitle("工具执行完，请稍候…");
+                updateQuickBar();
+                toolRound++;
+                Message bot = new Message(Message.ROLE_ASSISTANT, "");
+                bot.streaming = true;
+                bot.finished = false;
+                session.messages.add(bot);
+                SessionStore.save(act, session);
+                renderMessages();
+                startStream(bot);
+                return;
+            } else {
+                // 没 tool 调用，彻底剥一下
+                streamingMsg.text = com.chatyue.app.tool.Tools.strip(streamingMsg.text);
+            }
+        }
+        toolRound = 0;
         if (streamingMsg != null) {
             streamingMsg.streaming = false;
             streamingMsg.finished = true;
@@ -1042,6 +1164,11 @@ public class ChatPage extends Page implements InputBar.Listener, Bubble.Listener
 
     private void openMoreMenu() {
         Sheet sheet = new Sheet(act).title(session.title).subtitle(subtitle());
+        sheet.add(Icons.MODEL_SWITCH, "切换模型", new Runnable() {
+            public void run() {
+                openModelPicker();
+            }
+        });
         sheet.add(Icons.EDIT, "重命名会话", new Runnable() {
             public void run() {
                 Dialog.input(act.root().overlay, "重命名", "会话标题", session.title,

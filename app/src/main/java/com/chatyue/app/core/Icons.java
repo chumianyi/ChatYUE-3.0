@@ -58,6 +58,12 @@ public final class Icons {
     public static final int PALETTE = 44;
     public static final int DOWNLOAD = 45;
     public static final int HOME = 46;
+    public static final int WEB = 47;
+    public static final int MODEL_SWITCH = 48;
+    public static final int USER_LOGIN = 49;
+    public static final int WARN = 50;
+    public static final int PERMISSIONS = 51;
+    public static final int SPEAKER = 52;
 
     private Icons() {
     }
@@ -481,6 +487,71 @@ public final class Icons {
                 path.lineTo(18f, 19.6f);
                 path.lineTo(18f, 10f);
                 c.drawPath(path, p);
+                break;
+            case WEB:
+                r.set(3.4f, 4.6f, 20.6f, 19.4f);
+                c.drawRoundRect(r, 2.4f, 2.4f, p);
+                c.drawLine(3.4f, 9.2f, 20.6f, 9.2f, p);
+                c.drawLine(12f, 4.6f, 12f, 19.4f, p);
+                break;
+            case MODEL_SWITCH: {
+                // 芯片：中间方块 + 周围引脚
+                r.set(6.2f, 6.2f, 17.8f, 17.8f);
+                c.drawRoundRect(r, 2f, 2f, p);
+                r.set(9.2f, 9.2f, 14.8f, 14.8f);
+                c.drawRoundRect(r, 1.4f, 1.4f, p);
+                c.drawLine(12f, 3.8f, 12f, 6.2f, p);
+                c.drawLine(12f, 17.8f, 12f, 20.2f, p);
+                c.drawLine(3.8f, 12f, 6.2f, 12f, p);
+                c.drawLine(17.8f, 12f, 20.2f, 12f, p);
+                break;
+            }
+            case USER_LOGIN:
+                c.drawCircle(12f, 8.4f, 3.7f, p);
+                path.moveTo(4.8f, 20f);
+                path.cubicTo(5.4f, 15.6f, 8.4f, 13.6f, 12f, 13.6f);
+                path.cubicTo(15.6f, 13.6f, 18.6f, 15.6f, 19.2f, 20f);
+                c.drawPath(path, p);
+                path.moveTo(16.6f, 10.4f);
+                path.lineTo(19.6f, 13.4f);
+                path.lineTo(22f, 11f);
+                c.drawPath(path, p);
+                break;
+            case WARN:
+                // 三角感叹号 warning
+                path.moveTo(12f, 3.2f);
+                path.lineTo(21f, 19.4f);
+                path.lineTo(3f, 19.4f);
+                path.close();
+                c.drawPath(path, p);
+                c.drawLine(12f, 9.6f, 12f, 14.6f, p);
+                c.drawCircle(12f, 17.2f, 1f, p);
+                break;
+            case PERMISSIONS:
+                // 盾牌 + 勾
+                path.moveTo(12f, 2.8f);
+                path.lineTo(20.4f, 5.6f);
+                path.lineTo(20.4f, 12f);
+                path.cubicTo(20.4f, 17.4f, 16.8f, 20.8f, 12f, 21.6f);
+                path.cubicTo(7.2f, 20.8f, 3.6f, 17.4f, 3.6f, 12f);
+                path.lineTo(3.6f, 5.6f);
+                path.close();
+                c.drawPath(path, p);
+                // 勾
+                c.drawLine(8.4f, 12.2f, 11.4f, 15.2f, p);
+                c.drawLine(11.4f, 15.2f, 15.8f, 10.2f, p);
+                break;
+            case SPEAKER:
+                path.moveTo(4.6f, 9.2f);
+                path.lineTo(8.6f, 9.2f);
+                path.lineTo(13f, 5.4f);
+                path.lineTo(13f, 18.6f);
+                path.lineTo(8.6f, 14.8f);
+                path.lineTo(4.6f, 14.8f);
+                path.close();
+                c.drawPath(path, p);
+                c.drawArc(12.6f, 8.4f, 17.4f, 15.6f, -52f, 104f, false, p);
+                c.drawArc(12.6f, 5.6f, 20.6f, 18.4f, -50f, 100f, false, p);
                 break;
             default:
                 c.drawCircle(12f, 12f, 7f, p);

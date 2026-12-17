@@ -19,8 +19,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/build"
 MIN_SDK=3
 TARGET_SDK=30
-VERSION_CODE=5
-VERSION_NAME=3.0
+VERSION_CODE=12
+VERSION_NAME=5.1.1
 APK_NAME="ChatYUE-$VERSION_NAME.apk"
 
 # 优先用 JDK 8：源码是 1.6 语法，用 8 编译可以避免误用新 API；
@@ -73,7 +73,7 @@ mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
 # 3) 编译 Java（1.6 语法范围内的写法，用 8 的字节码便于 d8 处理）
 find "$ROOT/app/src/main/java" "$OUT/gen" -name "*.java" > "$OUT/srcs.txt"
-if ! "$JAVAC" -nowarn -encoding UTF-8 -source 1.7 -target 1.7 -cp "$AJ" \
+if ! "$JAVAC" -nowarn -encoding UTF-8 -source 1.8 -target 1.8 -cp "$AJ" \
         -d "$OUT/classes" @"$OUT/srcs.txt" > "$OUT/javac.log" 2>&1; then
     cat "$OUT/javac.log"
     echo "!! Java 编译失败"

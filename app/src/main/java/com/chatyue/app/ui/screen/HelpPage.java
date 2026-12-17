@@ -15,7 +15,7 @@ import com.chatyue.app.ui.widget.Label;
 /** 帮助与反馈：把最常遇到的四个问题写清楚，并给出可复制的反馈模板。 */
 public class HelpPage extends BasePage {
 
-    private static final String MAIL = "support@chatyue.app";
+    private static final String MAIL = "chu-mian@foxmail.com";
 
     public HelpPage(MainActivity a) {
         super(a, "帮助与反馈", "先看这四个");
@@ -44,7 +44,7 @@ public class HelpPage extends BasePage {
         card.padding(16, 14);
         card.add(new Label(act, "写信时附上下面这段信息，能省一轮来回。", 12.4f, Palette.INK_2, false));
 
-        final String info = "应用：ChatYUE 3.0\n"
+        final String info = "应用：ChatYUE 5.1\n"
                 + "Android：" + android.os.Build.VERSION.RELEASE + "（API " + android.os.Build.VERSION.SDK + "）\n"
                 + "机型：" + android.os.Build.MODEL + "\n"
                 + "默认模型：" + Providers.current(act).name + " · " + Providers.current(act).model + "\n"

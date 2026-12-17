@@ -18,7 +18,7 @@ import com.chatyue.app.core.Palette;
 import com.chatyue.app.core.Ui;
 
 /**
- * 底部输入区：加号 + 多行输入 + 发送 / 停止键。
+ * 底部输入区：加号 + 模型切换 + 多行输入 + 发送 / 停止键。
  *
  * 输入框本身只能用系统 EditText（键盘输入无法自绘），但外观完全接管：
  * 背景置空、内边距归零、颜色与字号全部指定，容器胶囊由 Canvas 绘制，
@@ -70,7 +70,6 @@ public class InputBar extends ViewGroup implements TextWatcher {
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         edit.setImeOptions(EditorInfo.IME_ACTION_NONE);
         edit.addTextChangedListener(this);
-        // 回车发送：设置里可关闭，关闭后回车就是换行
         edit.setOnKeyListener(new OnKeyListener() {
             public boolean onKey(android.view.View v, int keyCode, android.view.KeyEvent e) {
                 if (keyCode == android.view.KeyEvent.KEYCODE_ENTER
@@ -185,11 +184,14 @@ public class InputBar extends ViewGroup implements TextWatcher {
         if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
             w = Ui.screenWidth() - Ui.dp(32);
         }
-        plus.measure(MeasureSpec.makeMeasureSpec(Ui.dp(34), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(Ui.dp(34), MeasureSpec.EXACTLY));
-        send.measure(MeasureSpec.makeMeasureSpec(Ui.dp(38), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(Ui.dp(38), MeasureSpec.EXACTLY));
-        int editW = w - padH * 2 - Ui.dp(34) - Ui.dp(38) - Ui.dp(10) * 2;
+        int plusSize = Ui.dp(34);
+        int sendSize = Ui.dp(38);
+        plus.measure(MeasureSpec.makeMeasureSpec(plusSize, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(plusSize, MeasureSpec.EXACTLY));
+        send.measure(MeasureSpec.makeMeasureSpec(sendSize, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(sendSize, MeasureSpec.EXACTLY));
+        int fixed = plusSize + sendSize + Ui.dp(10) * 3; // +---+ +10 +10 +10 三处间距
+        int editW = w - padH * 2 - fixed;
         edit.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), editW), MeasureSpec.AT_MOST),
                 MeasureSpec.makeMeasureSpec(Ui.dp(110), MeasureSpec.AT_MOST));
         int h = Math.max(Ui.dp(50), edit.getMeasuredHeight() + padV * 2);

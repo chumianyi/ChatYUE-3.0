@@ -138,7 +138,7 @@ public final class RemoteServer {
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("Authorization", "Bearer " + token);
-            conn.setRequestProperty("User-Agent", "ChatYUE/3.0 (Android)");
+            conn.setRequestProperty("User-Agent", "ChatYUE/5.1 (Android)");
             if (conn instanceof HttpsURLConnection) {
                 HttpsURLConnection https = (HttpsURLConnection) conn;
                 https.setSSLSocketFactory(trustAllContext().getSocketFactory());

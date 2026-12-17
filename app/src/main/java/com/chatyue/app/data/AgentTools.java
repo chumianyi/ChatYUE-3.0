@@ -294,7 +294,7 @@ public final class AgentTools {
             conn = (HttpURLConnection) new URL(u).openConnection();
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(20000);
-            conn.setRequestProperty("User-Agent", "ChatYUE/3.0 (Android)");
+            conn.setRequestProperty("User-Agent", "ChatYUE/5.1 (Android)");
             conn.setRequestProperty("Accept", "text/html,text/plain,application/json,*/*");
             conn.setInstanceFollowRedirects(true);
             int code = conn.getResponseCode();
@@ -337,7 +337,7 @@ public final class AgentTools {
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", "ChatYUE/3.0 (Android)");
+            conn.setRequestProperty("User-Agent", "ChatYUE/5.1 (Android)");
             conn.setInstanceFollowRedirects(true);
             int code = conn.getResponseCode();
             if (code >= 400) throw new IOException("HTTP " + code);

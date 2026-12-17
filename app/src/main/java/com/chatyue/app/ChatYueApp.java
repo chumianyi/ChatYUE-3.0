@@ -28,6 +28,7 @@ public class ChatYueApp extends Application {
         sContext = this;
         Ui.init(this);
         // 主题必须在任何控件构造之前落到 Palette 上（颜色字段是非 final 的运行时值）
+        Palette.CUSTOM_ACCENT = Prefs.getInt(this, Prefs.KEY_THEME_CUSTOM_ACCENT, Palette.PINK);
         Palette.apply(Prefs.theme(this));
         Prefs.ensureFirstLaunch(this);
         prepareTls();

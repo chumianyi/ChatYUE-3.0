@@ -25,6 +25,7 @@ import com.chatyue.app.data.Message;
 import com.chatyue.app.data.Prefs;
 import com.chatyue.app.data.Profile;
 import com.chatyue.app.data.Provider;
+import com.chatyue.app.data.Models;
 import com.chatyue.app.data.Providers;
 import com.chatyue.app.data.ReflectionEngine;
 import com.chatyue.app.data.Session;
@@ -77,6 +78,8 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
     private boolean reflecting;
     private int dotPhase;
     private boolean tickerRunning;
+    private int personalRound; // 5.0 拟人聊天
+    private int toolRound;    // 5.0 工具自动续链
 
     private final Runnable flushTask = new Runnable() {
         public void run() {
@@ -171,7 +174,8 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
         int days = TimeUtil.daysSince(Prefs.firstLaunch(act));
         String server = Prefs.serverEnabled(act) && Prefs.serverConfigured(act)
                 ? " · 服务器已连接" : "";
-        return Providers.current(act).name + " · 陪伴 " + days + " 天" + server;
+        Provider cur = Providers.currentResolved(act);
+        return cur.name + " · " + cur.model + " · 陪伴 " + days + " 天" + server;
     }
 
     private LinearLayout buildQuickBar() {
@@ -372,6 +376,7 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
         }
         // 关键修复：发送成功后立即清空输入框，避免文字残留。
         input.clear();
+        personalRound = 0;
         Message bot = new Message(Message.ROLE_ASSISTANT, "");
         bot.streaming = true;
         bot.finished = false;
@@ -466,6 +471,57 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
             }
         });
         sheet.show(act.root().overlay);
+    }
+
+    private void openModelPicker() {
+        final Provider cur = Providers.currentResolved(act);
+        final M3Sheet sheet = new M3Sheet(act).title("切换模型")
+                .subtitle("来自 " + cur.name + " · " + cur.baseUrl + "/models");
+        final java.util.ArrayList<String> cache = Models.cached(act, cur);
+        fillModelSheet(sheet, cache, cur);
+        sheet.show(act.root().overlay);
+        Models.refresh(act, cur, new Models.Callback() {
+            public void onResult(java.util.ArrayList<String> models, boolean fromNetwork, String error) {
+                if (fromNetwork) {
+                    Provider latest = Providers.currentResolved(act);
+                    M3Sheet ns = new M3Sheet(act).title("切换模型")
+                            .subtitle("来自 " + cur.name + " · 已刷新");
+                    fillModelSheet(ns, models, latest);
+                    ns.show(act.root().overlay);
+                } else if (error != null) {
+                    act.toast("模型列表刷新失败：" + error);
+                }
+            }
+        });
+    }
+
+    private void fillModelSheet(M3Sheet sheet, java.util.ArrayList<String> models, Provider cur) {
+        if (models.size() == 0) {
+            sheet.add(Icons.WARN, "暂无可用模型", new Runnable() { public void run() {} });
+        } else {
+            for (int i = 0; i < models.size(); i++) {
+                final String id = models.get(i);
+                sheet.add(Icons.MODEL_SWITCH,
+                        id.equals(cur.model) ? "当前 · " + id : id,
+                        new Runnable() {
+                            public void run() {
+                                Models.select(act, id);
+                                topBar.setSubtitle(subtitle());
+                                act.toast("已切换到 " + id);
+                            }
+                        });
+            }
+        }
+        sheet.add(Icons.REFRESH, "刷新列表", new Runnable() {
+            public void run() {
+                openModelPicker();
+            }
+        });
+        sheet.add(Icons.GEAR, "管理 Provider / 服务器", new Runnable() {
+            public void run() {
+                act.openProviderEditor(null);
+            }
+        });
     }
 
     private void updateAttachChip() {
@@ -650,6 +706,7 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
         }
         String brief = Attachments.promptBrief(act, lastUserAttachments());
         if (brief.length() > 0) sys = sys + "\n\n" + brief;
+        sys = sys + com.chatyue.app.tool.Tools.PROTOCOL;
         return sys;
     }
 
@@ -734,7 +791,10 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
         topBar.setSubtitle("正在回复");
         Tween.post(subtitleTicker, 280);
 
-        Provider provider = Providers.current(act);
+        Provider provider = Providers.currentResolved(act);
+        boolean personalOn = Prefs.getBool(act, Prefs.KEY_EXP_PERSONAL_CHAT, false);
+        int forceThinking = personalOn ? 0 : -1;
+
         String sys = session.systemPrompt == null ? "" : session.systemPrompt;
         String global = Prefs.getString(act, Prefs.KEY_SYSTEM_PROMPT, "");
         if (sys.length() == 0) sys = global;
@@ -753,14 +813,10 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
         }
         String brief = Attachments.promptBrief(act, lastUserAttachments());
         if (brief.length() > 0) sys = sys + "\n\n" + brief;
+        sys = sys + com.chatyue.app.tool.Tools.PROTOCOL;
 
         request = ChatClient.send(act, provider, historyForRequest(), sys, memory, new ChatClient.Callback() {
             public void onStart() {
-                RequestQueue.get().postMain(new Runnable() {
-                    public void run() {
-                        // 保留顶栏的模型信息，避免打字点跳动
-                    }
-                });
             }
 
             public void onDelta(String content, String reasoning) {
@@ -778,6 +834,7 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
                     public void run() {
                         finishStream(stopped, false, null);
                         if (!stopped) maybeAutoReflect(bot);
+                        maybePersonalContinue();
                     }
                 });
             }
@@ -790,7 +847,21 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
                     }
                 });
             }
-        });
+        }, false, forceThinking);
+    }
+
+    /** 拟人聊天自动续发。 */
+    private void maybePersonalContinue() {
+        if (!Prefs.getBool(act, Prefs.KEY_EXP_PERSONAL_CHAT, false)) return;
+        if (personalRound >= 2) return;
+        personalRound++;
+        Message bot = new Message(Message.ROLE_ASSISTANT, "");
+        bot.streaming = true;
+        bot.finished = false;
+        session.messages.add(bot);
+        SessionStore.save(act, session);
+        renderMessages(false);
+        startStream(bot);
     }
 
     private ArrayList<Message> historyForRequest() {
@@ -816,6 +887,9 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
             pendingReasoning = "";
         }
         if (c.length() == 0 && r.length() == 0) return;
+        // 流式时就把半成品 <tool name="xxx"> 标签里的内容改成占位，不让用户看到标签
+        c = c.replaceAll("<tool\\s+name=\"[^\"]*\">", "（执行工具中…");
+        c = c.replaceAll("</tool>", "");
         streamingMsg.text = streamingMsg.text + c;
         streamingMsg.reasoning = streamingMsg.reasoning + r;
         if (streamingView != null) streamingView.updateContent();
@@ -828,6 +902,46 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
         tickerRunning = false;
         Tween.remove(subtitleTicker);
         input.setStreaming(false);
+        // 扫描 tool 标签 → 剥掉 → 执行 → 自动续一轮
+        if (!stopped && !error && streamingMsg != null) {
+            java.util.List<com.chatyue.app.tool.Tools.Monomatch> calls =
+                    com.chatyue.app.tool.Tools.extract(streamingMsg.text);
+            if (calls.size() > 0 && toolRound < 3) {
+                streamingMsg.text = com.chatyue.app.tool.Tools.strip(streamingMsg.text);
+                if (streamingMsg.text.length() == 0) streamingMsg.text = "（正在帮你调用手机能力…）";
+                if (streamingView != null) streamingView.updateContent();
+                SessionStore.save(act, session);
+                StringBuilder toolResults = new StringBuilder();
+                toolResults.append("【已调用 ").append(calls.size()).append(" 个手机能力】\n");
+                for (int i = 0; i < calls.size(); i++) {
+                    com.chatyue.app.tool.Tools.Result rr =
+                            com.chatyue.app.tool.Tools.run(act, calls.get(i));
+                    toolResults.append(i + 1).append(". ").append(rr.asUserMessage()).append('\n');
+                }
+                Message toolMsg = new Message(Message.ROLE_USER, toolResults.toString());
+                session.messages.add(toolMsg);
+                SessionStore.save(act, session);
+                renderMessages(true);
+                scrollToBottom();
+                streaming = false;
+                streamingMsg = null;
+                streamingView = null;
+                topBar.setSubtitle("工具执行完，请稍候…");
+                updateQuickBar();
+                toolRound++;
+                Message bot = new Message(Message.ROLE_ASSISTANT, "");
+                bot.streaming = true;
+                bot.finished = false;
+                session.messages.add(bot);
+                SessionStore.save(act, session);
+                renderMessages(true);
+                startStream(bot);
+                return;
+            } else {
+                streamingMsg.text = com.chatyue.app.tool.Tools.strip(streamingMsg.text);
+            }
+        }
+        toolRound = 0;
         if (streamingMsg != null) {
             streamingMsg.streaming = false;
             streamingMsg.finished = true;
@@ -1028,6 +1142,11 @@ public class M3ChatPage extends Page implements M3InputBar.Listener {
 
     private void openMoreMenu() {
         M3Sheet sheet = new M3Sheet(act).title(session.title).subtitle(subtitle());
+        sheet.add(Icons.MODEL_SWITCH, "切换模型", new Runnable() {
+            public void run() {
+                openModelPicker();
+            }
+        });
         sheet.add(Icons.EDIT, "重命名会话", new Runnable() {
             public void run() {
                 M3Dialog.input(act.root().overlay, "重命名", "会话标题", session.title,

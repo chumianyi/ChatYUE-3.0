@@ -19,7 +19,7 @@ public class LicensesPage extends BasePage {
 
     private void build() {
         heading("谢谢这些开源工作",
-                "ChatYUE 3.0 没有引入 AndroidX、Jetpack、Material 或 support 库；"
+                "ChatYUE 5.1 没有引入 AndroidX、Jetpack、Material 或 support 库；"
                         + "下面列出原项目、运行时组件，以及 APK 中可能包含的本地库。");
 
         section("原项目与本次代码");
@@ -29,7 +29,7 @@ public class LicensesPage extends BasePage {
                         act.openLink(MUSE);
                     }
                 });
-        row(Icons.CODE, "ChatYUE 3.0 · 本应用源码", "chumianyi/ChatYUE-3.0 · GPL-3.0", new View.OnClickListener() {
+        row(Icons.CODE, "ChatYUE 5.1 · 本应用源码", "chumianyi/ChatYUE-3.0 · GPL-3.0", new View.OnClickListener() {
             public void onClick(View v) {
                 act.openLink(SELF);
             }

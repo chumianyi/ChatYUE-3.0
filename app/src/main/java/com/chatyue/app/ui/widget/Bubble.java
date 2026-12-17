@@ -72,6 +72,7 @@ public class Bubble extends ViewGroup {
     private final IconButton menu;
 
     private final int padL, padR, padT, padB;
+    private final float widthRatio;
     private final int avatarSize;
     private final int avatarGap;
     private final int menuSize;
@@ -94,13 +95,15 @@ public class Bubble extends ViewGroup {
         super(c);
         setWillNotDraw(false);
         this.msg = m;
-        padL = Ui.dp(m.isUser() ? 14 : 13);
-        padR = Ui.dp(m.isUser() ? 14 : 13);
+        padL = Ui.dp(m.isUser() ? 14 : 12);
+        padR = Ui.dp(m.isUser() ? 14 : 10);
         padT = Ui.dp(m.isUser() ? 10 : 11);
         padB = Ui.dp(m.isUser() ? 10 : 11);
+        // 助手气泡几乎铺满整行，手机上不再被挤成窄条。
+        widthRatio = m.isUser() ? 0.90f : 0.985f;
         menuSize = Ui.dp(26);
-        avatarSize = Ui.dp(28);
-        avatarGap = Ui.dp(9);
+        avatarSize = Ui.dp(26);
+        avatarGap = Ui.dp(8);
         nameH = m.isUser() ? 0 : Ui.dp(16);
 
         avatar = new Avatar(c);
@@ -111,7 +114,7 @@ public class Bubble extends ViewGroup {
         content = new LinearLayout(c);
         content.setOrientation(LinearLayout.VERTICAL);
         // 右上角三点会浮在气泡里，文字右侧留出空间，避免第一行被盖住。
-        content.setPadding(padL, padT, padR + menuSize + Ui.dp(4), padB);
+        content.setPadding(padL, padT, padR + menuSize + Ui.dp(2), padB);
         addView(content);
 
         menu = new IconButton(c, Icons.MORE_H, 0, Palette.INK_3, 26, 15);
@@ -380,7 +383,7 @@ public class Bubble extends ViewGroup {
         if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
             parentW = Ui.screenWidth() - Ui.dp(32);
         }
-        int maxBubble = (int) (parentW * 0.865f);
+        int maxBubble = (int) (parentW * widthRatio);
         int reserved = msg.isUser() ? 0 : avatarSize + avatarGap;
         int availContent = Math.max(Ui.dp(80), maxBubble - reserved - padL - padR);
         content.measure(MeasureSpec.makeMeasureSpec(availContent, MeasureSpec.AT_MOST),
@@ -400,7 +403,7 @@ public class Bubble extends ViewGroup {
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int w = getWidth();
         int bubbleH = content.getMeasuredHeight();
-        int bubbleW = Math.min((int) (w * 0.865f) - (msg.isUser() ? 0 : avatarSize + avatarGap),
+        int bubbleW = Math.min((int) (w * widthRatio) - (msg.isUser() ? 0 : avatarSize + avatarGap),
                 content.getMeasuredWidth());
         if (msg.isUser()) {
             int left = w - bubbleW;

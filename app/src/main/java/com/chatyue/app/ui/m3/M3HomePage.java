@@ -314,7 +314,7 @@ public class M3HomePage extends Page {
         sheet.divider();
         sheet.add(Icons.INFO, "关于 ChatYUE", new Runnable() {
             public void run() {
-                M3Dialog.alert(act.root().overlay, "ChatYUE 3.0",
+                M3Dialog.alert(act.root().overlay, "ChatYUE 5.1",
                         "最低支持 Android 1.5 的原生对话应用。\n经典主题为 Material 3 视觉，"
                                 + "默认主题为手绘奶油风。\n\n所有会话保存在本机，不经过第三方服务器。");
             }

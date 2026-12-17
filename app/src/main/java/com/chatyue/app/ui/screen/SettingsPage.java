@@ -16,6 +16,7 @@ import com.chatyue.app.core.Palette;
 import com.chatyue.app.core.Theme;
 import com.chatyue.app.core.Ui;
 import com.chatyue.app.data.Agents;
+import com.chatyue.app.data.Account;
 import com.chatyue.app.data.Knowledge;
 import com.chatyue.app.data.AgentFlags;
 import com.chatyue.app.data.Assistants;
@@ -132,6 +133,15 @@ public class SettingsPage extends Page {
 
         section("助手与人设");
         groupStart();
+        items.add(row("account", Icons.USER_LOGIN, Account.loggedIn(act)
+                ? "已登录" : "登录 ChatYUE 账户",
+                Account.loggedIn(act) ? Account.nickname(act) + " · " + Account.quota(act)
+                : "额度 / 签到 / 接入 sk", ""));
+        items.add(row("skills", Icons.DOC, "技能商店", "6 内置 + 远程技能市场", ""));
+        int[] perm = com.chatyue.app.tool.Permissions.summary(act);
+        items.add(row("permissions", Icons.PERMISSIONS, "手机权限管理",
+                "拨打电话 · 日历 · 闹钟 · 通知 · 自启动",
+                "已授权 " + perm[0] + "/" + perm[1]));
         items.add(row("profile", Icons.USER, "用户画像", "称呼 / 身份 / 偏好 / 表达风格",
                 Prefs.getString(act, Prefs.KEY_NICKNAME, "")));
         items.add(row("assistant", Icons.SPARKLE, "助手与角色", "人设 · 系统提示词 · 开场白",
@@ -139,19 +149,33 @@ public class SettingsPage extends Page {
         items.add(row("agent", Icons.ROBOT, "Agent", "能力开关 · 人设入口",
                 AgentFlags.enabledCount(act) + " 项"));
         int lab = (Prefs.reflectionEnabled(act) ? 1 : 0) + (Prefs.agentEnabled(act) ? 1 : 0)
-                + (Prefs.allFilesEnabled(act) ? 1 : 0);
-        items.add(row("lab", Icons.SPARKLE, "实验室", "反思 · 多轮任务 · 全部文件",
-                lab + " 项开启"));
+                + (Prefs.allFilesEnabled(act) ? 1 : 0)
+                + (Prefs.getBool(act, Prefs.KEY_EXP_PERSONAL_CHAT, false) ? 1 : 0);
+        items.add(row("lab", Icons.SPARKLE, "实验室",
+                "反思 · 拟人聊天 · 多轮任务 · 全部文件", lab + " 项开启"));
         items.add(row("terminal", Icons.TERMINAL, "终端", "Android 系统 shell · shell / Python 探测",
                 ""));
         Item assets = row("assets", Icons.STAR, "助手资源", "收藏 / 知识库 / 模板 / 技能 / 助手", "");
         assets.last = true;
         items.add(assets);
 
+        section("设备与连接");
+        groupStart();
+        int iotCount = com.chatyue.app.iot.DeviceStore.all(act).size();
+        int adbCount = com.chatyue.app.adb.AdbStore.all(act).size();
+        items.add(row("iot", Icons.SERVER, "智能设备",
+                "插座 / 灯 / 电饭煲等局域网 HTTP 设备", iotCount + " 台"));
+        Item adbRow = row("adb", Icons.TERMINAL, "无线调试",
+                "配对并远程控制 Android 11+ 设备", adbCount + " 台");
+        adbRow.last = true;
+        items.add(adbRow);
+
         section("对话与表达");
         groupStart();
         items.add(row("chat", Icons.LIST, "聊天", "字号 · 记忆 · 回车发送 · 上下文", Prefs.fontLabel(act)));
-        items.add(row("look", Icons.BRUSH, "外观", "13 套主题 · 实时预览", Theme.name(Prefs.theme(act))));
+        items.add(row("look", Icons.BRUSH, "外观", "128 套主题 · 实时预览", Theme.name(Prefs.theme(act))));
+        items.add(row("personalize", Icons.BRUSH, "个性化", "按钮配色 · 默认原版",
+                Prefs.buttonNormalColors(act) ? "正常" : "原版"));
         items.add(row("lang", Icons.GLOBE, "回答语言", "模型用什么语言回答", Lang.current(act)));
         Item params = row("params", Icons.SPARKLE, "模型参数", "温度 · Top P · 单次上限",
                 String.valueOf(Prefs.temperature(act) / 100f));
@@ -194,7 +218,7 @@ public class SettingsPage extends Page {
 
         section("关于");
         groupStart();
-        items.add(row("about", Icons.INFO, "关于 ChatYUE", "3.0 · 最低支持 Android 1.5", ""));
+        items.add(row("about", Icons.INFO, "关于 ChatYUE", "5.1 · 最低支持 Android 1.5", ""));
         items.add(row("help", Icons.INFO, "帮助与反馈", "常见问题 · 反馈模板", ""));
         items.add(row("terms", Icons.DOC, "用户协议", "使用条款", ""));
         Item privacy = row("privacy", Icons.LOCK, "隐私政策", "数据怎么存、发给谁", "");
@@ -214,6 +238,7 @@ public class SettingsPage extends Page {
         all.add(row("assets", Icons.STAR, "助手资源", "收藏夹 / 世界书 / 快捷消息 / 技能", ""));
         all.add(row("chat", Icons.LIST, "聊天", "字体大小 · 记忆 · 流式输出", ""));
         all.add(row("look", Icons.BRUSH, "外观", "浅色主题 · 圆角 · 自绘控件", ""));
+        all.add(row("personalize", Icons.BRUSH, "个性化", "按钮配色 · 原版 / 正常", ""));
         all.add(row("sessions", Icons.CLOCK, "全部会话", "历史记录管理", ""));
         all.add(row("about", Icons.INFO, "关于 ChatYUE", "版本与说明", ""));
         ArrayList<Provider> ps = Providers.all(act);
@@ -267,7 +292,17 @@ public class SettingsPage extends Page {
     // ---------------------------------------------------------------- 交互
 
     private void onRow(String id) {
-        if ("search".equals(id)) {
+        if ("account".equals(id)) {
+            act.openAccount();
+        } else if ("skills".equals(id)) {
+            act.openSkillsStore();
+        } else if ("permissions".equals(id)) {
+            act.push(new com.chatyue.app.ui.screen.PermissionsPage(act));
+        } else if ("iot".equals(id)) {
+            act.push(new com.chatyue.app.ui.screen.SmartDevicesPage(act));
+        } else if ("adb".equals(id)) {
+            act.push(new com.chatyue.app.ui.screen.AdbDevicesPage(act));
+        } else if ("search".equals(id)) {
             act.push(new SearchPage(act));
         } else if ("profile".equals(id)) {
             act.push(new ProfilePage(act));
@@ -285,6 +320,8 @@ public class SettingsPage extends Page {
             act.push(new ChatSettingsPage(act));
         } else if ("look".equals(id)) {
             act.push(new AppearancePage(act));
+        } else if ("personalize".equals(id)) {
+            act.push(new PersonalizePage(act));
         } else if ("lang".equals(id)) {
             act.push(new LanguagePage(act));
         } else if ("params".equals(id)) {

@@ -52,7 +52,7 @@ public final class WolfTransport {
         sb.append("Content-Type: application/json; charset=utf-8\r\n");
         sb.append("Accept: text/event-stream\r\n");
         sb.append("Accept-Encoding: identity\r\n");
-        sb.append("User-Agent: ChatYUE/1.0 (wolfSSL)\r\n");
+        sb.append("User-Agent: ChatYUE/5.1 (wolfSSL)\r\n");
         if (apiKey != null && apiKey.length() > 0) {
             sb.append("Authorization: Bearer ").append(apiKey).append("\r\n");
         }

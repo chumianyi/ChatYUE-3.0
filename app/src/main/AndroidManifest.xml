@@ -10,16 +10,30 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- 3.0：附件导入、产物保存、Agent 文件能力 -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <!-- Android 11+ 的「所有文件访问」；仅在实验室里由用户主动授权 -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- 5.0 Agent 工具：电话 / 日历 / 闹钟 / 打开 App / 自建提醒 -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 5.0 自建提醒需要：悬浮窗（到点弹窗）+ 唤醒锁 + 精确闹钟声明 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 5.0 智能设备 / 无线调试：网络状态与 WiFi 网段读取（局域网扫描） -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <!-- 没有摄像头的设备（部分平板、模拟器）也要能装：声明为非必需 -->
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
+
 
     <application
         android:name=".ChatYueApp"
@@ -31,7 +45,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="keyboardHidden|orientation"
+            android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTop"
@@ -57,6 +71,33 @@
             android:label="@string/app_name"
             android:taskAffinity="com.chatyue.app.error"
             android:excludeFromRecents="true" />
+
+        <!-- 5.0 自建提醒：全屏弹窗 Activity（singleTop，悬浮窗显示） -->
+        <activity
+            android:name="com.chatyue.app.reminder.ReminderDialogActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="com.chatyue.app.reminder"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+
+        <!-- 5.0 自建提醒：闹钟触发广播（AlarmManager 显式调用） -->
+        <receiver
+            android:name="com.chatyue.app.reminder.AlarmReceiver"
+            android:exported="false" />
+
+        <!-- 5.0 自建提醒：开机/升级重建所有 PendingIntent -->
+        <receiver
+            android:name="com.chatyue.app.reminder.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

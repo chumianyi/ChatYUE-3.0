@@ -121,7 +121,7 @@ public final class AgentEngine {
                             }
                         });
                     }
-                }, true);
+                }, true, -1);
     }
 
     private void handleRound(final int index, String raw, String reasoning) {

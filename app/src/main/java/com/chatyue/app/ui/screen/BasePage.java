@@ -38,8 +38,13 @@ public abstract class BasePage extends Page {
     private CardList card;
 
     public BasePage(MainActivity a, String title, String subtitle) {
+        this(a, title, subtitle, 0);
+    }
+
+    /** 四参版本：subtitle 为空不塞，rightIcon 透传给 TopBar 右上角按钮。 */
+    public BasePage(MainActivity a, String title, String subtitle, int rightIcon) {
         super(a);
-        bar = new TopBar(a, title, subtitle == null ? "" : subtitle, 0);
+        bar = new TopBar(a, title, subtitle == null ? "" : subtitle, rightIcon);
         bar.left.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 act.pop();

@@ -42,18 +42,20 @@ public final class ChatClient {
 
     public static Request send(final Context ctx, final Provider provider, final ArrayList<Message> history,
                                final String systemPrompt, final boolean memory, final Callback cb) {
-        return send(ctx, provider, history, systemPrompt, memory, cb, false);
+        return send(ctx, provider, history, systemPrompt, memory, cb, false, -1);
     }
 
     public static Request send(final Context ctx, final Provider provider, final ArrayList<Message> history,
                                final String systemPrompt, final boolean memory, final Callback cb,
-                               final boolean fullHistory) {
+                               final boolean fullHistory, final int forceThinking) {
         final Request req = new Request();
         final String url = provider.chatUrl();
         final byte[] body;
         try {
-            body = buildBody(ctx, provider, history, systemPrompt, memory,
-                    Prefs.thinkingEnabled(ctx, provider), fullHistory);
+            boolean thinking;
+            if (forceThinking >= 0) thinking = forceThinking > 0;
+            else thinking = Prefs.thinkingEnabled(ctx, provider);
+            body = buildBody(ctx, provider, history, systemPrompt, memory, thinking, fullHistory);
         } catch (Exception e) {
             cb.onError("请求构造失败", e.getMessage(), false);
             return req;

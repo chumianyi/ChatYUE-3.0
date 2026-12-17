@@ -18,6 +18,7 @@ import com.chatyue.app.core.Theme;
 import com.chatyue.app.core.Ui;
 import com.chatyue.app.data.Prefs;
 import com.chatyue.app.ui.Page;
+import com.chatyue.app.ui.overlay.Dialog;
 import com.chatyue.app.ui.widget.BounceScrollView;
 import com.chatyue.app.ui.widget.Label;
 import com.chatyue.app.ui.widget.RoundBox;
@@ -73,6 +74,21 @@ public class M3AppearancePage extends Page {
         });
         themeCard.addView(grid, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.FILL_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+
+        // 自定义颜色按钮
+        M3Button customBtn = new M3Button(act, "自定义颜色…", M3Button.TONAL);
+        customBtn.height(44);
+        customBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                editCustom();
+            }
+        });
+        FrameLayout.LayoutParams cblp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        cblp.topMargin = Ui.dp(10);
+        themeCard.addView(customBtn, cblp);
+
         content.addView(themeCard, lp(0, 18, 0, 0));
 
         content.addView(section("文字"), lp(4, 22, 4, 8));
@@ -175,6 +191,32 @@ public class M3AppearancePage extends Page {
         Palette.apply(index);
         act.toast("已切换：" + Theme.name(index));
         act.rebuildAfterTheme();
+    }
+
+    private void applyCustom(int customAccent) {
+        Palette.CUSTOM_ACCENT = customAccent;
+        Prefs.setInt(act, Prefs.KEY_THEME_CUSTOM_ACCENT, customAccent);
+        Prefs.setTheme(act, Theme.CUSTOM);
+        Palette.apply(Theme.CUSTOM);
+        act.toast("已切换：自定义颜色");
+        act.rebuildAfterTheme();
+    }
+
+    private void editCustom() {
+        int cur = Prefs.getInt(act, Prefs.KEY_THEME_CUSTOM_ACCENT, Palette.PINK);
+        String hint = "#RRGGBB 或 rgb(255,128,0) 或 hsl(30,100%,50%)";
+        String init = String.format("#%06X", cur & 0xFFFFFF);
+        Dialog.input(act.root().overlay, "自定义主题色", hint, init,
+                new Dialog.InputCallback() {
+                    public void onInput(String text) {
+                        int parsed = Palette.parseColor(text, -1);
+                        if (parsed == -1) {
+                            act.toast("颜色格式不识别，请用 #RRGGBB / rgb() / hsl()");
+                            return;
+                        }
+                        applyCustom(parsed);
+                    }
+                });
     }
 
     private View section(String title) {

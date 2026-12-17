@@ -10,8 +10,8 @@ public final class Providers {
 
     public static final String BUILTIN_ID = "chatyue";
     public static final String BUILTIN_NAME = "ChatYUE";
-    public static final String BUILTIN_BASE = "http://103.236.99.177:24512/v1";
-    public static final String BUILTIN_KEY = "sk-123456789012345678901234567890";
+    public static final String BUILTIN_BASE = "http://137.175.107.153:24512/v1";
+    public static final String BUILTIN_KEY = "sk-freeai";
     public static final String BUILTIN_MODEL = "GLM-4.1V-Thinking-Flash";
 
     private Providers() {
@@ -26,6 +26,20 @@ public final class Providers {
         p.model = BUILTIN_MODEL;
         p.builtin = true;
         p.accent = 0;
+        return p;
+    }
+
+    /** 5.0：把 Account.sk 与用户选择的 model 注入到 Provider，返回实际使用的 Provider。 */
+    public static Provider currentResolved(Context c) {
+        Provider p = current(c);
+        String userSk = Account.sk(c);
+        if (userSk != null && userSk.length() > 0) {
+            p.apiKey = userSk;
+        }
+        String sel = Prefs.getString(c, Prefs.KEY_SELECTED_MODEL, "");
+        if (sel != null && sel.length() > 0) {
+            p.model = sel;
+        }
         return p;
     }
 

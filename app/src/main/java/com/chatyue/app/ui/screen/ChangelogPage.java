@@ -6,7 +6,23 @@ import com.chatyue.app.MainActivity;
 public class ChangelogPage extends BasePage {
 
     private static final String TEXT =
-            "## 3.0\n\n"
+            "## 5.1\n\n"
+                    + "**变更**\n\n"
+                    + "- 登录改为 ChatYUE 开放平台标准授权：应用内打开授权页，确认后自动下发 API Key；"
+                    + "用户信息与每日签到改走 24512 端口的 /v1/userinfo 与 /v1/checkin 接口\n"
+                    + "- 移除应用内全部 emoji 与图形符号，界面文案统一为纯文字\n"
+                    + "- 128 套主题全部拥有正式色彩名，按色相环从绯红到茜红依次命名，"
+                    + "不再显示「主题 N」占位名\n"
+                    + "- 智能设备、无线调试、提醒闹钟等既有能力保持不变\n\n"
+            + "## 5.0\n\n"
+                    + "**变更**\n\n"
+                    + "- 版本升级：ChatYUE 3.0 → 5.0\n"
+                    + "- 默认服务器更换；内置接口地址与密钥更新\n"
+                    + "- 主题数量扩展至 128 套（含 3.0 时代的全部原始主题），额外支持自定义颜色输入\n"
+                    + "- 自定义颜色支持多种格式：#RRGGBB / #RGB / rgb(r,g,b) / hsl(h,s%,l%) / 颜色名\n"
+                    + "- 首次打开会显示更新公告，点「我知道了」后不再弹出\n"
+                    + "- 反馈邮箱更新为 chu-mian@foxmail.com\n\n"
+            + "## 3.0\n\n"
                     + "**新增**\n\n"
                     + "- 实验性功能（默认关闭，可在设置或新手引导开启）：反思、Agent 多轮任务、"
                     + "让 Agent 操控所有文件\n"
@@ -70,7 +86,7 @@ public class ChangelogPage extends BasePage {
                     + "- 自绘控件体系与页面栈转场原型\n";
 
     public ChangelogPage(MainActivity a) {
-        super(a, "更新日志", "3.0");
+        super(a, "更新日志", "5.1");
         markdown(TEXT);
     }
 }

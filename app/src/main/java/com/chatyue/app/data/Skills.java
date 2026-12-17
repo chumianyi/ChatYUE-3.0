@@ -2,11 +2,21 @@ package com.chatyue.app.data;
 
 import android.content.Context;
 
+import com.chatyue.app.net.HttpTransport;
+import com.chatyue.app.net.RequestQueue;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+
 /**
  * 技能：一组可开关的能力描述，开启后会作为约束片段拼进系统提示词。
- * 低版本没有插件机制，这里用「提示词片段 + 本地开关」实现等效能力发现。
+ * 5.0 起支持远程技能商店 http://137.175.107.153:24513/skills。
  */
 public final class Skills {
+
+    public static final String REMOTE_URL = "http://137.175.107.153:24513/skills";
 
     public static class Skill {
         public String id;
@@ -14,6 +24,7 @@ public final class Skills {
         public String desc;
         public String prompt;
         public int icon;
+        public boolean remote;
 
         public Skill(String id, String name, String desc, String prompt, int icon) {
             this.id = id;
@@ -21,13 +32,14 @@ public final class Skills {
             this.desc = desc;
             this.prompt = prompt;
             this.icon = icon;
+            this.remote = false;
         }
     }
 
     private Skills() {
     }
 
-    public static Skill[] all() {
+    public static Skill[] builtin() {
         return new Skill[]{
                 new Skill("summarize", "结构化总结", "长文先给结论，再列要点",
                         "当用户要求总结时，先给一句话结论，再给不超过五条要点。", 29),
@@ -42,6 +54,42 @@ public final class Skills {
                 new Skill("brief", "极简回答", "能一句说清就不写两段",
                         "默认用最短篇幅回答；只有用户要求展开时才写长。", 36)
         };
+    }
+
+    /** 无参版本：仅返回内置技能。原 AssetsPage / SkillPage 老调用兼容。 */
+    public static Skill[] all() {
+        return builtin();
+    }
+
+    public static ArrayList<Skill> remote(Context c) {
+        ArrayList<Skill> out = new ArrayList<Skill>();
+        String raw = Prefs.getString(c, Prefs.KEY_REMOTE_SKILLS, "");
+        if (raw == null || raw.length() == 0) return out;
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                Skill s = new Skill(
+                        o.optString("id", "r" + i),
+                        o.optString("name", "远程技能"),
+                        o.optString("desc", ""),
+                        o.optString("prompt", ""),
+                        35); // 远程技能用 GLOBE 图标
+                s.remote = true;
+                out.add(s);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    public static ArrayList<Skill> all(Context c) {
+        ArrayList<Skill> list = new ArrayList<Skill>();
+        Skill[] b = builtin();
+        for (int i = 0; i < b.length; i++) list.add(b[i]);
+        list.addAll(remote(c));
+        return list;
     }
 
     public static boolean enabled(Context c, String id) {
@@ -75,12 +123,12 @@ public final class Skills {
 
     /** 拼成一段约束，追加在系统提示词之后。 */
     public static String compose(Context c) {
-        Skill[] list = all();
+        ArrayList<Skill> list = all(c);
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < list.length; i++) {
-            if (enabled(c, list[i].id)) {
+        for (int i = 0; i < list.size(); i++) {
+            if (enabled(c, list.get(i).id)) {
                 if (sb.length() > 0) sb.append('\n');
-                sb.append("- ").append(list[i].prompt);
+                sb.append("- ").append(list.get(i).prompt);
             }
         }
         return sb.toString();
@@ -88,8 +136,61 @@ public final class Skills {
 
     public static int enabledCount(Context c) {
         int n = 0;
-        Skill[] list = all();
-        for (int i = 0; i < list.length; i++) if (enabled(c, list[i].id)) n++;
+        ArrayList<Skill> list = all(c);
+        for (int i = 0; i < list.size(); i++) if (enabled(c, list.get(i).id)) n++;
         return n;
+    }
+
+    // ------------------------------------------------- 远程拉取
+
+    public interface RemoteCallback {
+        void onResult(ArrayList<Skill> skills, boolean fromNetwork, String error);
+    }
+
+    public static void fetchRemote(final Context c, final RemoteCallback cb) {
+        RequestQueue.get().submit(new Runnable() {
+            public void run() {
+                try {
+                    String raw = HttpTransport.get(REMOTE_URL, null);
+                    ArrayList<Skill> skills = new ArrayList<Skill>();
+                    JSONArray arr = new JSONArray(raw);
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject o = arr.optJSONObject(i);
+                        if (o == null) continue;
+                        Skill s = new Skill(
+                                o.optString("id", "r" + i),
+                                o.optString("name", "远程技能"),
+                                o.optString("desc", ""),
+                                o.optString("prompt", ""),
+                                35);
+                        s.remote = true;
+                        skills.add(s);
+                    }
+                    JSONArray store = new JSONArray();
+                    for (int i = 0; i < skills.size(); i++) {
+                        Skill sk = skills.get(i);
+                        JSONObject j = new JSONObject();
+                        j.put("id", sk.id);
+                        j.put("name", sk.name);
+                        j.put("desc", sk.desc);
+                        j.put("prompt", sk.prompt);
+                        store.put(j);
+                    }
+                    Prefs.setString(c, Prefs.KEY_REMOTE_SKILLS, store.toString());
+                    final ArrayList<Skill> copy = skills;
+                    RequestQueue.get().postMain(new Runnable() {
+                        public void run() {
+                            if (cb != null) cb.onResult(copy, true, null);
+                        }
+                    });
+                } catch (final Throwable t) {
+                    RequestQueue.get().postMain(new Runnable() {
+                        public void run() {
+                            if (cb != null) cb.onResult(remote(c), false, t.getMessage());
+                        }
+                    });
+                }
+            }
+        });
     }
 }

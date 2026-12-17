@@ -68,13 +68,13 @@ public final class CrashHandler implements Thread.UncaughtExceptionHandler {
         StringWriter sw = new StringWriter();
         PrintWriter pw = new PrintWriter(sw);
         try {
-            pw.println("ChatYUE 3.0 崩溃报告");
+            pw.println("ChatYUE 5.1 崩溃报告");
             pw.println("时间：" + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
             pw.println("线程：" + (thread == null ? "unknown" : thread.getName()));
             pw.println("设备：" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
                     + " · Android " + android.os.Build.VERSION.RELEASE
                     + "（API " + android.os.Build.VERSION.SDK + "）");
-            pw.println("应用：com.chatyue.app · 3.0");
+            pw.println("应用：com.chatyue.app · 5.1");
             pw.println();
             if (ex != null) ex.printStackTrace(pw);
             Throwable cause = ex == null ? null : ex.getCause();
